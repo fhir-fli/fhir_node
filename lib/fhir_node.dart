@@ -17,9 +17,12 @@
 /// builds them only from JSON (`fhir_bulk`, `fhir_at_rest`);
 /// [errorOperationOutcomeJson], the one error-issue OperationOutcome every
 /// such package answers a failure with; and [JsonNode], a [FhirNode] over
-/// plain JSON for tests and tools that have no model to hand.
+/// plain JSON for tests and tools that have no model to hand. Since 0.6.2:
+/// [fhirJsonDecode] and [fhirJsonEncode], JSON text in and out that keeps a
+/// decimal's exact text (`1.50` stays `1.50`).
 library;
 
+export 'src/fhir_json.dart';
 export 'src/fhir_node.dart';
 export 'src/json_node.dart';
 export 'src/operation_outcome_json.dart';
