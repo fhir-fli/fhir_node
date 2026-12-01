@@ -1,3 +1,20 @@
+## 0.6.2
+
+- `ResourceModel` gains `fromJsonText(String)` and `toJsonText(R)`, so a
+  package can hand a version the JSON text instead of a decoded map. A
+  Dart map holds a decimal as a `double` (`1.50` becomes `1.5`), and FHIR
+  requires decimal precision be kept
+  (https://hl7.org/fhir/R4B/datatypes.html#decimal). Both have default
+  bodies (`dart:convert` around `fromJson`/`toJson`), so existing models
+  still compile; the fhir_r4/r5/r6 bindings override them with their
+  lossless `fromJsonString`/`toJsonString`.
+- `fhirJsonDecode`, `fhirJsonEncode`, `FhirJsonNumber`,
+  `fhirJsonKeepsNumberText` and `isJsonNumberText`: JSON text in and out
+  that keeps a decimal's exact text. Moved here from fhir_r4/r5/r6 (which
+  re-export them), so every version and every model-independent package
+  uses one copy. `fhirJsonEncode` now keeps the text of an object met
+  inside the value it writes, not only of what `buildJson` returns.
+
 ## 0.6.1
 
 - Alongside the `FhirNode` contract (unchanged), the pieces every
