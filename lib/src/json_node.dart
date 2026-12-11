@@ -88,16 +88,23 @@ class JsonNode implements FhirNode {
     String? choiceType;
     if (v == null) {
       for (final k in json.keys) {
-        if (k.startsWith(name) &&
-            k.length > name.length &&
-            k[name.length].toUpperCase() == k[name.length]) {
-          key = k;
-          v = json[k];
-          final suffix = k.substring(name.length);
-          final primitive = suffix[0].toLowerCase() + suffix.substring(1);
-          choiceType = _primitiveNames.contains(primitive) ? primitive : suffix;
-          break;
-        }
+        if (!k.startsWith(name) || k.length <= name.length) continue;
+        final suffix = k.substring(name.length);
+        final primitive = suffix[0].toLowerCase() + suffix.substring(1);
+        // R5 formats.html#choice (read 2026-12-11): the "[x]" of a choice
+        // element "is replaced with the title-cased name of the type that
+        // is actually used". Any other key that merely starts with [name]
+        // is another element: ElementDefinition's maxValueInteger is
+        // maxValue[x], not max.
+        final isType = _primitiveNames.contains(primitive) ||
+            _complexNames.contains(suffix) ||
+            elementTypes.containsKey('$fhirType.$k') ||
+            elementTypes.containsKey('*.$k');
+        if (!isType) continue;
+        key = k;
+        v = json[k];
+        choiceType = _primitiveNames.contains(primitive) ? primitive : suffix;
+        break;
       }
     }
     if (v == null) return const [];
@@ -146,5 +153,57 @@ class JsonNode implements FhirNode {
     'uri',
     'url',
     'uuid',
+  };
+
+  /// The FHIR complex data types a choice element may be spelt with: every
+  /// non-abstract complex-type StructureDefinition derived by
+  /// specialization in profiles-types.json of R4B (4.3.0), R5 (5.0.0) and
+  /// R6, together.
+  static const _complexNames = {
+    'Address',
+    'Age',
+    'Annotation',
+    'Attachment',
+    'Availability',
+    'CodeableConcept',
+    'CodeableReference',
+    'Coding',
+    'ContactDetail',
+    'ContactPoint',
+    'Contributor',
+    'Count',
+    'DataRequirement',
+    'Distance',
+    'Dosage',
+    'Duration',
+    'ElementDefinition',
+    'Expression',
+    'ExtendedContactDetail',
+    'Extension',
+    'HumanName',
+    'Identifier',
+    'MarketingStatus',
+    'Meta',
+    'MonetaryComponent',
+    'Money',
+    'Narrative',
+    'ParameterDefinition',
+    'Period',
+    'Population',
+    'ProdCharacteristic',
+    'ProductShelfLife',
+    'Quantity',
+    'Range',
+    'Ratio',
+    'RatioRange',
+    'Reference',
+    'RelatedArtifact',
+    'RelativeTime',
+    'SampledData',
+    'Signature',
+    'Timing',
+    'TriggerDefinition',
+    'UsageContext',
+    'VirtualServiceDetail',
   };
 }

@@ -1,3 +1,14 @@
+## 0.6.3
+
+- `JsonNode.getChildrenByName` takes a key that only starts with the
+  name as that name's choice element only when the rest is a FHIR type's
+  name (R5 formats.html#choice: the "[x]" "is replaced with the
+  title-cased name of the type that is actually used"), or a key its
+  element table names. An ElementDefinition with `maxValueInteger` and no
+  `max` answered `getChildByName('max')` with the 20 of maxValue[x]; it
+  now answers none. The complex type names are every concrete complex
+  type of R4B, R5 and R6 (profiles-types.json).
+
 ## 0.6.2
 
 - `ResourceModel` gains `fromJsonText(String)` and `toJsonText(R)`, so a

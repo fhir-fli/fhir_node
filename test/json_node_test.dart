@@ -61,6 +61,31 @@ void main() {
     expect(quantity?.getChildByName('unit')?.fhirType, 'string');
   });
 
+  test('a key that only starts with the name is not its choice', () {
+    // ElementDefinition.maxValue[x] beside an absent max: maxValueInteger
+    // is maxValue, never max (R5 formats.html#choice: [x] is replaced by
+    // the type's name, and ValueInteger is no type's).
+    const element = JsonNode(
+      {
+        'path': 'Observation.value[x]',
+        'minValueInteger': 10,
+        'maxValueInteger': 20,
+      },
+      'ElementDefinition',
+    );
+    expect(element.getChildByName('max'), isNull);
+    expect(element.getChildByName('min'), isNull);
+    expect(element.getChildByName('maxValue')?.primitiveValue, '20');
+    expect(element.getChildByName('maxValue')?.fhirType, 'integer');
+    // A key a table names is still its element's.
+    const tabled = JsonNode(
+      {'thingCustom': 'a'},
+      'Logical',
+      elementTypes: {'Logical.thingCustom': 'Custom'},
+    );
+    expect(tabled.getChildByName('thing')?.fhirType, 'Custom');
+  });
+
   test('an element table names complex types and is handed down', () {
     final typed = JsonNode.resource(
       patient.json,
