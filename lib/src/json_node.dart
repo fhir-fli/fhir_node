@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:fhir_node/src/choice_tables.dart';
 import 'package:fhir_node/src/fhir_node.dart';
 
 /// A [FhirNode] over plain JSON, with no FHIR version linked: for tests of
@@ -18,7 +19,12 @@ import 'package:fhir_node/src/fhir_node.dart';
 /// or uses a version's model.
 class JsonNode implements FhirNode {
   /// Creates a node over [value] with the given [fhirType].
-  const JsonNode(this.value, this.fhirType, {this.elementTypes = const {}});
+  const JsonNode(
+    this.value,
+    this.fhirType, {
+    this.elementTypes = const {},
+    this.elementPath,
+  });
 
   /// A resource from its JSON map; throws [FormatException] without a
   /// `resourceType`.
@@ -42,6 +48,19 @@ class JsonNode implements FhirNode {
   /// Element → FHIR type (`'Patient.name': 'HumanName'`, `'*.id': 'id'`),
   /// for the children this node and its descendants hand out.
   final Map<String, String> elementTypes;
+
+  /// The element path of a backbone element (`Observation.component`),
+  /// whose [fhirType] is only its element name.
+  final String? elementPath;
+
+  /// The path this node's children are named under, when the core
+  /// definitions know it: a complex type, a resource or a backbone element.
+  String? get _knownPath {
+    final path = elementPath ?? fhirType;
+    return typeRoots.contains(path) || backbonePaths.contains(path)
+        ? path
+        : null;
+  }
 
   /// The map this node is, for a resource or a complex element.
   Map<String, dynamic> get json => value! as Map<String, dynamic>;
@@ -87,24 +106,35 @@ class JsonNode implements FhirNode {
     var v = json[name];
     String? choiceType;
     if (v == null) {
-      for (final k in json.keys) {
-        if (!k.startsWith(name) || k.length <= name.length) continue;
-        final suffix = k.substring(name.length);
-        final primitive = suffix[0].toLowerCase() + suffix.substring(1);
-        // R5 formats.html#choice (read 2026-12-11): the "[x]" of a choice
-        // element "is replaced with the title-cased name of the type that
-        // is actually used". Any other key that merely starts with [name]
-        // is another element: ElementDefinition's maxValueInteger is
-        // maxValue[x], not max.
-        final isType = _primitiveNames.contains(primitive) ||
-            _complexNames.contains(suffix) ||
-            elementTypes.containsKey('$fhirType.$k') ||
-            elementTypes.containsKey('*.$k');
-        if (!isType) continue;
-        key = k;
-        v = json[k];
-        choiceType = _primitiveNames.contains(primitive) ? primitive : suffix;
-        break;
+      // R5 formats.html#choice (read 2026-12-11): the "[x]" of a choice
+      // element "is replaced with the title-cased name of the type that is
+      // actually used". Where the core definitions know this node's
+      // path, only a choice element is matched so (an ElementDefinition's
+      // maxValueInteger is maxValue[x], never max; a DiagnosticReport's
+      // conclusionCode is not conclusion), and only by a type's name.
+      // Elsewhere (a logical model, an element untyped here) any key
+      // that goes on with a capital is taken.
+      final known = _knownPath;
+      if (known == null || choicePaths.contains('$known.$name')) {
+        for (final k in json.keys) {
+          if (!k.startsWith(name) || k.length <= name.length) continue;
+          final suffix = k.substring(name.length);
+          if (suffix[0].toUpperCase() != suffix[0] ||
+              suffix[0].toLowerCase() == suffix[0]) {
+            continue;
+          }
+          final primitive = suffix[0].toLowerCase() + suffix.substring(1);
+          if (known != null &&
+              !primitiveTypeNames.contains(primitive) &&
+              !complexTypeNames.contains(suffix)) {
+            continue;
+          }
+          key = k;
+          v = json[k];
+          choiceType =
+              primitiveTypeNames.contains(primitive) ? primitive : suffix;
+          break;
+        }
       }
     }
     if (v == null) return const [];
@@ -113,7 +143,16 @@ class JsonNode implements FhirNode {
       final type = e is Map<String, dynamic> && e['resourceType'] is String
           ? e['resourceType'] as String
           : tabled ?? choiceType ?? _jsonType(e) ?? key;
-      return JsonNode(e, type, elementTypes: elementTypes);
+      final known = _knownPath;
+      final childPath = known == null ? null : '$known.$key';
+      return JsonNode(
+        e,
+        type,
+        elementTypes: elementTypes,
+        elementPath: childPath != null && backbonePaths.contains(childPath)
+            ? childPath
+            : null,
+      );
     }
 
     if (v is List) return [for (final e in v) node(e)];
@@ -129,81 +168,4 @@ class JsonNode implements FhirNode {
         String _ => 'string',
         _ => null,
       };
-
-  /// The FHIR primitive type names, as choice-element suffixes spell them
-  /// once the first letter is lowered (`valueDateTime` → `dateTime`).
-  static const _primitiveNames = {
-    'base64Binary',
-    'boolean',
-    'canonical',
-    'code',
-    'date',
-    'dateTime',
-    'decimal',
-    'id',
-    'instant',
-    'integer',
-    'integer64',
-    'markdown',
-    'oid',
-    'positiveInt',
-    'string',
-    'time',
-    'unsignedInt',
-    'uri',
-    'url',
-    'uuid',
-  };
-
-  /// The FHIR complex data types a choice element may be spelt with: every
-  /// non-abstract complex-type StructureDefinition derived by
-  /// specialization in profiles-types.json of R4B (4.3.0), R5 (5.0.0) and
-  /// R6, together.
-  static const _complexNames = {
-    'Address',
-    'Age',
-    'Annotation',
-    'Attachment',
-    'Availability',
-    'CodeableConcept',
-    'CodeableReference',
-    'Coding',
-    'ContactDetail',
-    'ContactPoint',
-    'Contributor',
-    'Count',
-    'DataRequirement',
-    'Distance',
-    'Dosage',
-    'Duration',
-    'ElementDefinition',
-    'Expression',
-    'ExtendedContactDetail',
-    'Extension',
-    'HumanName',
-    'Identifier',
-    'MarketingStatus',
-    'Meta',
-    'MonetaryComponent',
-    'Money',
-    'Narrative',
-    'ParameterDefinition',
-    'Period',
-    'Population',
-    'ProdCharacteristic',
-    'ProductShelfLife',
-    'Quantity',
-    'Range',
-    'Ratio',
-    'RatioRange',
-    'Reference',
-    'RelatedArtifact',
-    'RelativeTime',
-    'SampledData',
-    'Signature',
-    'Timing',
-    'TriggerDefinition',
-    'UsageContext',
-    'VirtualServiceDetail',
-  };
 }

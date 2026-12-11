@@ -1,13 +1,19 @@
 ## 0.6.3
 
-- `JsonNode.getChildrenByName` takes a key that only starts with the
-  name as that name's choice element only when the rest is a FHIR type's
-  name (R5 formats.html#choice: the "[x]" "is replaced with the
-  title-cased name of the type that is actually used"), or a key its
-  element table names. An ElementDefinition with `maxValueInteger` and no
-  `max` answered `getChildByName('max')` with the 20 of maxValue[x]; it
-  now answers none. The complex type names are every concrete complex
-  type of R4B, R5 and R6 (profiles-types.json).
+- `JsonNode.getChildrenByName` finds a choice element by its typed key
+  (`value` → `valueQuantity`) only where the element is a choice and the
+  rest of the key is a FHIR type's name (R5 formats.html#choice: the
+  "[x]" "is replaced with the title-cased name of the type that is
+  actually used"). Before, any key that went on with a capital answered:
+  an ElementDefinition's `maxValueInteger` was its `max`, a
+  DiagnosticReport's `conclusionCode` its `conclusion`, a Coverage's
+  `subscriberId` its `subscriber`, and two `modifierExtension`s made
+  `getChildByName('modifier')` throw. The choice elements, backbone
+  element paths and type names come from the published definitions of
+  R4 (4.0.1), R4B, R5 and R6 (`tool/choice_tables.py` writes
+  `lib/src/choice_tables.dart`); a backbone element's node now carries
+  its `elementPath`. Where no definition knows the path (a logical model,
+  an element left untyped), the old reading holds.
 
 ## 0.6.2
 

@@ -61,29 +61,96 @@ void main() {
     expect(quantity?.getChildByName('unit')?.fhirType, 'string');
   });
 
-  test('a key that only starts with the name is not its choice', () {
-    // ElementDefinition.maxValue[x] beside an absent max: maxValueInteger
-    // is maxValue, never max (R5 formats.html#choice: [x] is replaced by
-    // the type's name, and ValueInteger is no type's).
-    const element = JsonNode(
-      {
-        'path': 'Observation.value[x]',
-        'minValueInteger': 10,
-        'maxValueInteger': 20,
-      },
-      'ElementDefinition',
-    );
-    expect(element.getChildByName('max'), isNull);
-    expect(element.getChildByName('min'), isNull);
-    expect(element.getChildByName('maxValue')?.primitiveValue, '20');
-    expect(element.getChildByName('maxValue')?.fhirType, 'integer');
-    // A key a table names is still its element's.
-    const tabled = JsonNode(
-      {'thingCustom': 'a'},
-      'Logical',
-      elementTypes: {'Logical.thingCustom': 'Custom'},
-    );
-    expect(tabled.getChildByName('thing')?.fhirType, 'Custom');
+  // R5 formats.html#choice: a choice element's "[x]" "is replaced with
+  // the title-cased name of the type that is actually used". Choice
+  // elements and types from the published definitions
+  // (lib/src/choice_tables.dart).
+  group('a key that only starts with the name', () {
+    test('is not an element that is no choice', () {
+      // ElementDefinition.maxValue[x] beside an absent max.
+      const element = JsonNode(
+        {
+          'path': 'Observation.value[x]',
+          'minValueInteger': 10,
+          'maxValueInteger': 20,
+        },
+        'ElementDefinition',
+        // Even when a table types the key.
+        elementTypes: {'ElementDefinition.maxValueInteger': 'integer'},
+      );
+      expect(element.getChildByName('max'), isNull);
+      expect(element.getChildByName('min'), isNull);
+      expect(element.getChildByName('maxValue')?.primitiveValue, '20');
+      expect(element.getChildByName('maxValue')?.fhirType, 'integer');
+      expect(
+        JsonNode.resource({
+          'resourceType': 'DiagnosticReport',
+          'conclusionCode': [
+            {'text': 'a'},
+          ],
+        }).getChildByName('conclusion'),
+        isNull,
+      );
+      expect(
+        JsonNode.resource({
+          'resourceType': 'Coverage',
+          'subscriberId': 'A123',
+        }).getChildByName('subscriber'),
+        isNull,
+      );
+      // Two of them threw: "more than one child".
+      expect(
+        JsonNode.resource({
+          'resourceType': 'SearchParameter',
+          'modifierExtension': [
+            {'url': 'a'},
+            {'url': 'b'},
+          ],
+        }).getChildByName('modifier'),
+        isNull,
+      );
+    });
+    test('is a choice only by a type name, spelt with a capital', () {
+      final obs = JsonNode.resource({
+        'resourceType': 'Observation',
+        'valueinteger': 5,
+        'effectiveSomething': 'x',
+      });
+      expect(obs.getChildByName('value'), isNull);
+      expect(obs.getChildByName('effective'), isNull);
+    });
+    test('in a backbone element, by its path', () {
+      final obs = JsonNode.resource({
+        'resourceType': 'Observation',
+        'component': [
+          {
+            'valueQuantity': {'value': 1},
+          },
+        ],
+      });
+      final component = obs.getChildByName('component');
+      expect(component?.getChildByName('value')?.fhirType, 'Quantity');
+      final op = JsonNode.resource({
+        'resourceType': 'OperationDefinition',
+        'parameter': [
+          {
+            'referencedFrom': [
+              {'sourceId': 'a'},
+            ],
+          },
+        ],
+      });
+      final from =
+          op.getChildByName('parameter')?.getChildByName('referencedFrom');
+      expect(from?.getChildByName('source'), isNull);
+      expect(from?.getChildByName('sourceId')?.primitiveValue, 'a');
+    });
+    test('where no definition is known, is taken on a capital', () {
+      // A logical model's own types.
+      const logical = JsonNode({'thingCustom': 'a'}, 'Logical');
+      expect(logical.getChildByName('thing')?.primitiveValue, 'a');
+      expect(logical.getChildByName('thing')?.fhirType, 'Custom');
+    });
   });
 
   test('an element table names complex types and is handed down', () {
