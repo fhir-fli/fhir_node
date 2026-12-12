@@ -8,12 +8,17 @@
   an ElementDefinition's `maxValueInteger` was its `max`, a
   DiagnosticReport's `conclusionCode` its `conclusion`, a Coverage's
   `subscriberId` its `subscriber`, and two `modifierExtension`s made
-  `getChildByName('modifier')` throw. The choice elements, backbone
-  element paths and type names come from the published definitions of
-  R4 (4.0.1), R4B, R5 and R6 (`tool/choice_tables.py` writes
-  `lib/src/choice_tables.dart`); a backbone element's node now carries
-  its `elementPath`. Where no definition knows the path (a logical model,
-  an element left untyped), the old reading holds.
+  `getChildByName('modifier')` throw. The choice elements, each element's
+  type and the type names come from the published definitions of R4
+  (4.0.1), R4B, R5 and R6 (`tool/choice_tables.py` writes
+  `lib/src/choice_tables.dart`). A child node carries the definition
+  paths its own children are named under (`namedUnder`): its type for a
+  complex element (a StructureDefinition's `snapshot.element` is an
+  ElementDefinition), its path for a backbone element, the named element
+  for a contentReference (`Questionnaire.item.item`). Where no definition
+  knows the path (a logical model, an element left untyped, a node typed
+  only by an abstract base such as `BackboneElement`), the old reading
+  holds.
 
 ## 0.6.2
 
