@@ -19,11 +19,13 @@ import 'package:fhir_node/src/fhir_node.dart';
 /// or uses a version's model.
 ///
 /// The choice elements are those of every FHIR version (R4, R4B, R5, R6),
-/// since JSON does not say its version. Where versions differ, a choice's
-/// name is answered as the version with the choice reads it: asked for
-/// `value` on an R4 `Device.property` (which has `valueQuantity` and
-/// `valueCode` as elements of their own, and no `value`), the node gives
-/// those.
+/// since JSON does not say its version. A typed key holding an array is
+/// never taken for a choice (no choice element of a resource or data type
+/// repeats), so R4 `Device.property.valueCode`, a list of its own, does
+/// not answer for `value`. A single typed key can: asked for `definition`
+/// on R5 `EvidenceVariable.characteristic`, which has no such element,
+/// `definitionReference` (an element of its own there; R4's
+/// definition[x]) answers, typed by its suffix.
 class JsonNode implements FhirNode {
   /// Creates a node over [value] with the given [fhirType].
   const JsonNode(
@@ -144,6 +146,11 @@ class JsonNode implements FhirNode {
               !complexTypeNames.contains(suffix)) {
             continue;
           }
+          // No choice element of a resource or data type repeats (of the
+          // 933 in the definitions, only the FiveWs logical model's
+          // where[x] and why[x]), so an array is an element of its own
+          // (R4 Device.property.valueCode), not the choice.
+          if (known.isNotEmpty && json[k] is List) continue;
           key = k;
           v = json[k];
           choiceType =

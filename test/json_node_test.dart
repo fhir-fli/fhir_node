@@ -273,6 +273,25 @@ void main() {
       });
       expect(consent.getChildByName('source')?.fhirType, 'Reference');
       expect(consent.getChildByName('sourceReference'), isNotNull);
+      // R4 Device.property.valueCode and valueQuantity are lists of their
+      // own: no choice repeats, so neither answers for `value`.
+      final r4 = JsonNode.resource({
+        'resourceType': 'Device',
+        'property': [
+          {
+            'valueCode': [
+              {'text': 'a'},
+            ],
+            'valueQuantity': [
+              {'value': 1},
+              {'value': 2},
+            ],
+          },
+        ],
+      }).getChildByName('property');
+      expect(r4?.getChildrenByName('value'), isEmpty);
+      expect(r4?.getChildByName('value'), isNull);
+      expect(r4?.getChildrenByName('valueQuantity'), hasLength(2));
     });
     test('where no definition is known, is taken on a capital', () {
       // A logical model's own types.

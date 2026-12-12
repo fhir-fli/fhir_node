@@ -20,10 +20,12 @@
   only by an abstract base such as `BackboneElement`), the old reading
   holds. A choice's `_name` partner is found by the choice's name too
   (`_fixed` finds `_fixedCode`). The choice elements are every version's,
-  since JSON does not say its version: asked for a choice's name that one
-  version defines (R5 `Device.property.value`), the node answers even for
-  data of a version where the typed key is an element of its own (R4
-  `Device.property.valueCode`), where that name is no element to ask for.
+  since JSON does not say its version; a typed key holding an array is
+  never a choice (none of the 933 choice elements of a resource or data
+  type repeats), so R4 `Device.property.valueCode` does not answer for
+  `value`. A single typed key that is an element of its own in one version
+  and a choice in another answers the choice's name, which that version
+  has no element by.
 
 ## 0.6.2
 
