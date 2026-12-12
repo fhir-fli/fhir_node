@@ -23,7 +23,7 @@ class JsonNode implements FhirNode {
     this.value,
     this.fhirType, {
     this.elementTypes = const {},
-    this.elementPath,
+    this.namedUnder = const [],
   });
 
   /// A resource from its JSON map; throws [FormatException] without a
@@ -49,18 +49,21 @@ class JsonNode implements FhirNode {
   /// for the children this node and its descendants hand out.
   final Map<String, String> elementTypes;
 
-  /// The element path of a backbone element (`Observation.component`),
-  /// whose [fhirType] is only its element name.
-  final String? elementPath;
+  /// The definition paths this node's children are named under, when the
+  /// core definitions know them and [fhirType] does not say:
+  /// `ElementDefinition` for a StructureDefinition's `snapshot.element`,
+  /// `Observation.component` for that backbone element, `Questionnaire.item`
+  /// for `item.item`. Two when FHIR versions type the element differently.
+  final List<String> namedUnder;
 
-  /// The path this node's children are named under, when the core
-  /// definitions know it: a complex type, a resource or a backbone element.
-  String? get _knownPath {
-    final path = elementPath ?? fhirType;
-    return typeRoots.contains(path) || backbonePaths.contains(path)
-        ? path
-        : null;
-  }
+  /// The paths this node's children are named under: [namedUnder], else
+  /// [fhirType] when it is a concrete complex type or resource; empty when
+  /// the core definitions do not know this node.
+  List<String> get _known => namedUnder.isNotEmpty
+      ? namedUnder
+      : typeRoots.contains(fhirType)
+          ? [fhirType]
+          : const [];
 
   /// The map this node is, for a resource or a complex element.
   Map<String, dynamic> get json => value! as Map<String, dynamic>;
@@ -114,8 +117,8 @@ class JsonNode implements FhirNode {
       // conclusionCode is not conclusion), and only by a type's name.
       // Elsewhere (a logical model, an element untyped here) any key
       // that goes on with a capital is taken.
-      final known = _knownPath;
-      if (known == null || choicePaths.contains('$known.$name')) {
+      final known = _known;
+      if (known.isEmpty || known.any((k) => choicePaths.contains('$k.$name'))) {
         for (final k in json.keys) {
           if (!k.startsWith(name) || k.length <= name.length) continue;
           final suffix = k.substring(name.length);
@@ -124,7 +127,7 @@ class JsonNode implements FhirNode {
             continue;
           }
           final primitive = suffix[0].toLowerCase() + suffix.substring(1);
-          if (known != null &&
+          if (known.isNotEmpty &&
               !primitiveTypeNames.contains(primitive) &&
               !complexTypeNames.contains(suffix)) {
             continue;
@@ -139,19 +142,21 @@ class JsonNode implements FhirNode {
     }
     if (v == null) return const [];
     final tabled = elementTypes['$fhirType.$key'] ?? elementTypes['*.$key'];
+    // A choice child is named under its type, which its fhirType says.
+    final under = choiceType != null
+        ? const <String>[]
+        : <String>{
+            for (final k in _known) ...?elementRoots['$k.$key'],
+          }.toList();
     JsonNode node(Object? e) {
       final type = e is Map<String, dynamic> && e['resourceType'] is String
           ? e['resourceType'] as String
           : tabled ?? choiceType ?? _jsonType(e) ?? key;
-      final known = _knownPath;
-      final childPath = known == null ? null : '$known.$key';
       return JsonNode(
         e,
         type,
         elementTypes: elementTypes,
-        elementPath: childPath != null && backbonePaths.contains(childPath)
-            ? childPath
-            : null,
+        namedUnder: under,
       );
     }
 

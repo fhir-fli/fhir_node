@@ -145,6 +145,91 @@ void main() {
       expect(from?.getChildByName('source'), isNull);
       expect(from?.getChildByName('sourceId')?.primitiveValue, 'a');
     });
+    test('under a complex type, by the type', () {
+      // StructureDefinition.snapshot.element is an ElementDefinition, whose
+      // max is no choice.
+      final sd = JsonNode.resource({
+        'resourceType': 'StructureDefinition',
+        'snapshot': {
+          'element': [
+            {'path': 'Observation.value[x]', 'maxValueInteger': 20},
+          ],
+        },
+        'extension': [
+          {
+            'url': 'a',
+            'extension': [
+              {'url': 'b', 'valueCode': 'c'},
+            ],
+          },
+        ],
+      });
+      final element = sd.getChildByName('snapshot')?.getChildByName('element');
+      expect(element?.getChildByName('max'), isNull);
+      expect(element?.getChildByName('maxValue')?.primitiveValue, '20');
+      // Extension.value[x], two levels down.
+      final inner = sd
+          .getChildByName('extension')
+          ?.getChildByName('extension')
+          ?.getChildByName('value');
+      expect(inner?.fhirType, 'code');
+      expect(inner?.primitiveValue, 'c');
+    });
+    test('under a contentReference, by the element it names', () {
+      // Questionnaire.item.item is #Questionnaire.item; Consent's
+      // provision.provision is #Consent.provision, which has no data[x].
+      final q = JsonNode.resource({
+        'resourceType': 'Questionnaire',
+        'item': [
+          {
+            'item': [
+              {
+                'enableWhen': [
+                  {'answerBoolean': true},
+                ],
+              },
+            ],
+          },
+        ],
+      });
+      final when = q
+          .getChildByName('item')
+          ?.getChildByName('item')
+          ?.getChildByName('enableWhen');
+      expect(when?.getChildByName('answer')?.fhirType, 'boolean');
+      final consent = JsonNode.resource({
+        'resourceType': 'Consent',
+        'provision': {
+          'provision': [
+            {
+              'dataPeriod': {'start': '2020'},
+            },
+          ],
+        },
+      });
+      final inner =
+          consent.getChildByName('provision')?.getChildByName('provision');
+      expect(inner?.getChildByName('data'), isNull);
+      expect(inner?.getChildByName('dataPeriod'), isNotNull);
+    });
+    test('under an abstract type, is taken on a capital', () {
+      // BackboneElement and Element are bases other definitions add
+      // elements to, so a node typed only so has no known children.
+      const backbone = JsonNode(
+        {
+          'valueQuantity': {'value': 1},
+        },
+        'BackboneElement',
+      );
+      expect(backbone.getChildByName('value')?.fhirType, 'Quantity');
+      const element = JsonNode(
+        {
+          'boundsDuration': {'value': 1},
+        },
+        'Element',
+      );
+      expect(element.getChildByName('bounds')?.fhirType, 'Duration');
+    });
     test('where no definition is known, is taken on a capital', () {
       // A logical model's own types.
       const logical = JsonNode({'thingCustom': 'a'}, 'Logical');

@@ -32,29 +32,47 @@ def _definitions(d):
 
 
 def main(dirs):
-    complex_types, roots, choices, backbones = set(), set(), set(), set()
+    complex_types, roots, abstract, choices = set(), set(), set(), set()
+    # Element path -> the paths its own children are named under: itself
+    # for a backbone element, its type for a complex type, the referenced
+    # element for a contentReference. A union over the versions, so a path
+    # typed differently by two versions names both.
+    under = {}
     for d in dirs:
         for sd in _definitions(d):
-            if True:
-                if sd.get('resourceType') != 'StructureDefinition':
+            if sd.get('resourceType') != 'StructureDefinition':
+                continue
+            if sd.get('derivation') == 'constraint':
+                continue
+            kind = sd.get('kind')
+            if kind == 'complex-type' and not sd.get('abstract'):
+                complex_types.add(sd['type'])
+            if kind in ('complex-type', 'resource'):
+                roots.add(sd['type'])
+                if sd.get('abstract'):
+                    abstract.add(sd['type'])
+            for el in sd.get('snapshot', {}).get('element', []):
+                path = el['path']
+                if '.' not in path:
                     continue
-                if sd.get('derivation') == 'constraint':
+                if path.endswith('[x]'):
+                    choices.add(path[:-3])
                     continue
-                kind = sd.get('kind')
-                if kind == 'complex-type' and not sd.get('abstract'):
-                    complex_types.add(sd['type'])
-                if kind in ('complex-type', 'resource'):
-                    roots.add(sd['type'])
-                for el in sd.get('snapshot', {}).get('element', []):
-                    path = el['path']
-                    if '.' not in path:
-                        continue
-                    if path.endswith('[x]'):
-                        choices.add(path[:-3])
-                        continue
-                    codes = {t.get('code') for t in el.get('type', [])}
-                    if codes & {'BackboneElement', 'Element'}:
-                        backbones.add(path)
+                if 'contentReference' in el:
+                    under.setdefault(path, set()).add(
+                        el['contentReference'].split('#', 1)[-1])
+                    continue
+                for t in el.get('type', []):
+                    code = t.get('code')
+                    if code in ('BackboneElement', 'Element'):
+                        under.setdefault(path, set()).add(path)
+                    elif code and code[0].isupper() and code not in (
+                            'Resource', 'DomainResource'):
+                        under.setdefault(path, set()).add(code)
+    # An abstract type (Element, BackboneElement, Resource) is a base other
+    # definitions add elements to: a node typed only so has no known
+    # children.
+    roots -= abstract
     out = os.path.join(os.path.dirname(__file__), '..', 'lib', 'src',
                        'choice_tables.dart')
     with open(out, 'w') as w:
@@ -76,14 +94,20 @@ def main(dirs):
               'first letter\n/// lowered.\n', 'primitiveTypeNames', PRIMITIVES)
         table('/// The concrete complex data types a choice suffix may '
               'spell.\n', 'complexTypeNames', complex_types)
-        table('/// Every complex type and resource: the roots whose element '
-              'paths the\n/// other tables cover.\n', 'typeRoots', roots)
-        table('/// Element paths that hold a backbone element (their '
-              'children have paths\n/// under them).\n', 'backbonePaths',
-              backbones)
+        table('/// Every concrete complex type and resource: the roots whose '
+              'element\n/// paths the other tables cover.\n', 'typeRoots', roots)
+        w.write('/// Element path -> the paths its children are named '
+                'under: itself for a\n/// backbone element, its type for a '
+                'complex type, the element a\n/// contentReference names. '
+                'Two when versions differ.\n')
+        w.write('const elementRoots = <String, List<String>>{\n')
+        for k in sorted(under):
+            w.write("  '%s': [%s],\n" % (
+                k, ', '.join("'%s'" % v for v in sorted(under[k]))))
+        w.write('};\n\n')
         table('/// The choice elements (`Observation.value` for '
               '`Observation.value[x]`).\n', 'choicePaths', choices)
-    print('wrote', out, len(complex_types), len(roots), len(backbones),
+    print('wrote', out, len(complex_types), len(roots), len(under),
           len(choices), flush=True)
 
 
