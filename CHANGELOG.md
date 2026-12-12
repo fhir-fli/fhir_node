@@ -1,3 +1,33 @@
+## 0.6.3
+
+- `JsonNode.getChildrenByName` finds a choice element by its typed key
+  (`value` → `valueQuantity`) only where the element is a choice and the
+  rest of the key is a FHIR type's name (R5 formats.html#choice: the
+  "[x]" "is replaced with the title-cased name of the type that is
+  actually used"). Before, any key that went on with a capital answered:
+  an ElementDefinition's `maxValueInteger` was its `max`, a
+  DiagnosticReport's `conclusionCode` its `conclusion`, a Coverage's
+  `subscriberId` its `subscriber`, and two `modifierExtension`s made
+  `getChildByName('modifier')` throw. The choice elements, each element's
+  type and the type names come from the published definitions of R4
+  (4.0.1), R4B, R5 and R6 (`tool/choice_tables.py` writes
+  `lib/src/choice_tables.dart`). A child node carries the definition
+  paths its own children are named under (`namedUnder`): its type for a
+  complex element (a StructureDefinition's `snapshot.element` is an
+  ElementDefinition), its path for a backbone element, the named element
+  for a contentReference (`Questionnaire.item.item`). Where no definition
+  knows the path (a logical model, an element left untyped, a node typed
+  only by an abstract base such as `BackboneElement`), the old reading
+  holds. A choice's `_name` partner is found by the choice's name too
+  (`_fixed` finds `_fixedCode`). The choice elements are every version's,
+  since JSON does not say its version; a typed key holding an array is
+  never a choice (of the 933 choice elements in the definitions, only the
+  FiveWs logical model's where[x] and why[x] repeat; none of a resource or
+  data type does), so R4 `Device.property.valueCode` does not answer for
+  `value`. A single typed key that is an element of its own in one version
+  and a choice in another answers the choice's name, which that version
+  has no element by.
+
 ## 0.6.2
 
 - `ResourceModel` gains `fromJsonText(String)` and `toJsonText(R)`, so a
