@@ -17,6 +17,13 @@ import 'package:fhir_node/src/fhir_node.dart';
 /// (`boolean`, `integer`, `decimal`, `string`); else the **element name**
 /// the node hangs under. Code that needs real element types gives a table
 /// or uses a version's model.
+///
+/// The choice elements are those of every FHIR version (R4, R4B, R5, R6),
+/// since JSON does not say its version. Where versions differ, a choice's
+/// name is answered as the version with the choice reads it: asked for
+/// `value` on an R4 `Device.property` (which has `valueQuantity` and
+/// `valueCode` as elements of their own, and no `value`), the node gives
+/// those.
 class JsonNode implements FhirNode {
   /// Creates a node over [value] with the given [fhirType].
   const JsonNode(
@@ -137,10 +144,6 @@ class JsonNode implements FhirNode {
               !complexTypeNames.contains(suffix)) {
             continue;
           }
-          // An element of its own in another FHIR version: JSON does not
-          // say which, so it is not taken for the choice.
-          final bare = k.startsWith('_') ? k.substring(1) : k;
-          if (known.any((p) => choiceClashes.contains('$p.$bare'))) continue;
           key = k;
           v = json[k];
           choiceType =

@@ -251,31 +251,27 @@ void main() {
       );
       expect(element.getChildByName('bounds')?.fhirType, 'Duration');
     });
-    test('is not a key another FHIR version defines on its own', () {
-      // R4 Device.property.valueCode is a CodeableConcept list; R5 has
-      // Device.property.value[x]. Asked for `value`, neither is assumed.
+    test('where versions differ, as the version that has the choice', () {
+      // R5 Device.property.value[x] and R4B Consent.source[x] are choices;
+      // R4 Device.property.valueQuantity and R5 Consent.sourceReference
+      // are elements of their own. JSON does not say its version, so a
+      // query valid in the version that has the choice is answered (the
+      // other version's has no element by the choice's name to ask for).
       final device = JsonNode.resource({
         'resourceType': 'Device',
         'property': [
           {
-            'valueCode': [
-              {'text': 'a'},
-            ],
-            'valueQuantity': [
-              {'value': 1},
-              {'value': 2},
-            ],
+            'valueQuantity': {'value': 1},
           },
         ],
       });
-      final property = device.getChildByName('property');
-      expect(property?.getChildrenByName('value'), isEmpty);
-      expect(property?.getChildrenByName('valueQuantity'), hasLength(2));
+      final value = device.getChildByName('property')?.getChildByName('value');
+      expect(value?.fhirType, 'Quantity');
       final consent = JsonNode.resource({
         'resourceType': 'Consent',
         'sourceReference': {'reference': 'a'},
       });
-      expect(consent.getChildByName('source'), isNull);
+      expect(consent.getChildByName('source')?.fhirType, 'Reference');
       expect(consent.getChildByName('sourceReference'), isNotNull);
     });
     test('where no definition is known, is taken on a capital', () {
