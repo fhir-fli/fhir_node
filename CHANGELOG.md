@@ -21,8 +21,9 @@
   holds. A choice's `_name` partner is found by the choice's name too
   (`_fixed` finds `_fixedCode`). The choice elements are every version's,
   since JSON does not say its version; a typed key holding an array is
-  never a choice (none of the 933 choice elements of a resource or data
-  type repeats), so R4 `Device.property.valueCode` does not answer for
+  never a choice (of the 933 choice elements in the definitions, only the
+  FiveWs logical model's where[x] and why[x] repeat; none of a resource or
+  data type does), so R4 `Device.property.valueCode` does not answer for
   `value`. A single typed key that is an element of its own in one version
   and a choice in another answers the choice's name, which that version
   has no element by.
