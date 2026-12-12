@@ -18,7 +18,8 @@
   for a contentReference (`Questionnaire.item.item`). Where no definition
   knows the path (a logical model, an element left untyped, a node typed
   only by an abstract base such as `BackboneElement`), the old reading
-  holds.
+  holds. A choice's `_name` partner is found by the choice's name too
+  (`_fixed` finds `_fixedCode`).
 
 ## 0.6.2
 

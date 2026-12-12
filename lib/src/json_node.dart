@@ -117,8 +117,13 @@ class JsonNode implements FhirNode {
       // conclusionCode is not conclusion), and only by a type's name.
       // Elsewhere (a logical model, an element untyped here) any key
       // that goes on with a capital is taken.
+      // A choice's `_name` partner (R4B json.html 2.6.2.3: "_" prefixed to
+      // the element's JSON name) is found the same way: `_value` finds
+      // `_valueCode`.
+      final element = name.startsWith('_') ? name.substring(1) : name;
       final known = _known;
-      if (known.isEmpty || known.any((k) => choicePaths.contains('$k.$name'))) {
+      if (known.isEmpty ||
+          known.any((k) => choicePaths.contains('$k.$element'))) {
         for (final k in json.keys) {
           if (!k.startsWith(name) || k.length <= name.length) continue;
           final suffix = k.substring(name.length);

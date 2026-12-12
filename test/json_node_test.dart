@@ -167,6 +167,27 @@ void main() {
       final element = sd.getChildByName('snapshot')?.getChildByName('element');
       expect(element?.getChildByName('max'), isNull);
       expect(element?.getChildByName('maxValue')?.primitiveValue, '20');
+      // A choice's `_name` partner, by the choice's name.
+      final fixed = JsonNode.resource({
+        'resourceType': 'StructureDefinition',
+        'differential': {
+          'element': [
+            {
+              'fixedCode': 'female',
+              '_fixedCode': {
+                'extension': [
+                  {'url': 'a', 'valueCode': 'b'},
+                ],
+              },
+            },
+          ],
+        },
+      }).getChildByName('differential')?.getChildByName('element');
+      expect(
+        fixed?.getChildByName('_fixed')?.getChildrenByName('extension'),
+        hasLength(1),
+      );
+      expect(fixed?.getChildByName('_max'), isNull);
       // Extension.value[x], two levels down.
       final inner = sd
           .getChildByName('extension')
