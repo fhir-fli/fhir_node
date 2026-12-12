@@ -137,6 +137,10 @@ class JsonNode implements FhirNode {
               !complexTypeNames.contains(suffix)) {
             continue;
           }
+          // An element of its own in another FHIR version: JSON does not
+          // say which, so it is not taken for the choice.
+          final bare = k.startsWith('_') ? k.substring(1) : k;
+          if (known.any((p) => choiceClashes.contains('$p.$bare'))) continue;
           key = k;
           v = json[k];
           choiceType =

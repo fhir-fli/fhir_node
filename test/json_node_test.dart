@@ -251,6 +251,33 @@ void main() {
       );
       expect(element.getChildByName('bounds')?.fhirType, 'Duration');
     });
+    test('is not a key another FHIR version defines on its own', () {
+      // R4 Device.property.valueCode is a CodeableConcept list; R5 has
+      // Device.property.value[x]. Asked for `value`, neither is assumed.
+      final device = JsonNode.resource({
+        'resourceType': 'Device',
+        'property': [
+          {
+            'valueCode': [
+              {'text': 'a'},
+            ],
+            'valueQuantity': [
+              {'value': 1},
+              {'value': 2},
+            ],
+          },
+        ],
+      });
+      final property = device.getChildByName('property');
+      expect(property?.getChildrenByName('value'), isEmpty);
+      expect(property?.getChildrenByName('valueQuantity'), hasLength(2));
+      final consent = JsonNode.resource({
+        'resourceType': 'Consent',
+        'sourceReference': {'reference': 'a'},
+      });
+      expect(consent.getChildByName('source'), isNull);
+      expect(consent.getChildByName('sourceReference'), isNotNull);
+    });
     test('where no definition is known, is taken on a capital', () {
       // A logical model's own types.
       const logical = JsonNode({'thingCustom': 'a'}, 'Logical');

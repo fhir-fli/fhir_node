@@ -33,6 +33,7 @@ def _definitions(d):
 
 def main(dirs):
     complex_types, roots, abstract, choices = set(), set(), set(), set()
+    literal = set()  # every element path that is not a choice
     # Element path -> the paths its own children are named under: itself
     # for a backbone element, its type for a complex type, the referenced
     # element for a contentReference. A union over the versions, so a path
@@ -58,6 +59,7 @@ def main(dirs):
                 if path.endswith('[x]'):
                     choices.add(path[:-3])
                     continue
+                literal.add(path)
                 if 'contentReference' in el:
                     under.setdefault(path, set()).add(
                         el['contentReference'].split('#', 1)[-1])
@@ -73,6 +75,17 @@ def main(dirs):
     # definitions add elements to: a node typed only so has no known
     # children.
     roots -= abstract
+    # A key that is a choice's typed name in one version and an element of
+    # its own in another (R4 Device.property.valueCode, a CodeableConcept
+    # list; R5 Device.property.value[x] as code). JSON carries no version,
+    # so such a key is never read as the choice.
+    type_names = complex_types | {p[0].upper() + p[1:] for p in PRIMITIVES}
+    clashes = {
+        path for path in literal
+        for c in choices
+        if path.startswith(c) and path[len(c):] in type_names
+        and path.rsplit('.', 1)[0] == c.rsplit('.', 1)[0]
+    }
     out = os.path.join(os.path.dirname(__file__), '..', 'lib', 'src',
                        'choice_tables.dart')
     with open(out, 'w') as w:
@@ -107,8 +120,11 @@ def main(dirs):
         w.write('};\n\n')
         table('/// The choice elements (`Observation.value` for '
               '`Observation.value[x]`).\n', 'choicePaths', choices)
+        table('/// Typed choice names that another FHIR version defines as '
+              'an element of\n/// their own (`Device.property.valueCode`): '
+              'never read as the choice.\n', 'choiceClashes', clashes)
     print('wrote', out, len(complex_types), len(roots), len(under),
-          len(choices), flush=True)
+          len(choices), len(clashes), sorted(clashes), flush=True)
 
 
 if __name__ == '__main__':

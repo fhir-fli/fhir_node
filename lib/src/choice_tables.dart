@@ -9010,3 +9010,19 @@ const choicePaths = <String>{
   'ValueSet.versionAlgorithm',
   'VirtualServiceDetail.address',
 };
+
+/// Typed choice names that another FHIR version defines as an element of
+/// their own (`Device.property.valueCode`): never read as the choice.
+const choiceClashes = <String>{
+  'Consent.sourceAttachment',
+  'Consent.sourceReference',
+  'Device.property.valueCode',
+  'Device.property.valueQuantity',
+  'DeviceDefinition.property.valueCode',
+  'DeviceDefinition.property.valueQuantity',
+  'EvidenceVariable.characteristic.definitionCanonical',
+  'EvidenceVariable.characteristic.definitionCodeableConcept',
+  'EvidenceVariable.characteristic.definitionExpression',
+  'EvidenceVariable.characteristic.definitionId',
+  'EvidenceVariable.characteristic.definitionReference',
+};

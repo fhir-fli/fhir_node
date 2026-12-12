@@ -2,3 +2,5 @@
 .packages
 pubspec.lock
 build/
+# Python bytecode from running tool/choice_tables.py
+__pycache__/

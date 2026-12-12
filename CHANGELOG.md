@@ -19,7 +19,10 @@
   knows the path (a logical model, an element left untyped, a node typed
   only by an abstract base such as `BackboneElement`), the old reading
   holds. A choice's `_name` partner is found by the choice's name too
-  (`_fixed` finds `_fixedCode`).
+  (`_fixed` finds `_fixedCode`). A typed name that another version
+  defines as an element of its own (R4 `Device.property.valueCode`, R5
+  `Device.property.value[x]`; 11 such keys) is not taken for the choice,
+  since JSON does not say which version it is.
 
 ## 0.6.2
 
